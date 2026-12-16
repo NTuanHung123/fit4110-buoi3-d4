@@ -1,0 +1,60 @@
+{
+  "info": {
+    "name": "FIT4110 D4 Device Handover API",
+    "description": "Buoi 3 consumer checks. Set baseUrl and apiKey in a local, unshared environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-Request-Id", "value": "{{$guid}}"}],
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Get handover HD001",
+      "request": {
+        "method": "GET",
+        "header": [
+          {"key": "X-API-Key", "value": "{{apiKey}}"},
+          {"key": "X-Request-Id", "value": "{{$guid}}"}
+        ],
+        "url": "{{baseUrl}}/v1/device-handovers/HD001"
+      }
+    },
+    {
+      "name": "Create handover (fake data)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "X-API-Key", "value": "{{apiKey}}"},
+          {"key": "X-Request-Id", "value": "{{$guid}}"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deviceId\": \"DV-POSTMAN-TEST-01\",\n  \"sender\": \"Nguyen Van A\",\n  \"receiver\": \"Nguyen Van B\",\n  \"handoverDate\": \"2026-12-15\",\n  \"condition\": \"GOOD\",\n  \"note\": \"Fake lab data\"\n}",
+          "options": {"raw": {"language": "json"}}
+        },
+        "url": "{{baseUrl}}/v1/device-handovers"
+      }
+    },
+    {
+      "name": "Not found error (fake id)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {"key": "X-API-Key", "value": "{{apiKey}}"},
+          {"key": "X-Request-Id", "value": "{{$guid}}"}
+        ],
+        "url": "{{baseUrl}}/v1/device-handovers/HD999999"
+      }
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://26.129.221.86:8000"},
+    {"key": "apiKey", "value": ""}
+  ]
+}

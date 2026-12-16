@@ -1,0 +1,4 @@
+Group-provided provider endpoint: http://26.129.221.86:8000/health -> HTTP 200 from this machine at 2026-12-15 10:02 UTC.
+Consumer candidate D3 26.141.222.218:8000/health -> timed out after 3 seconds from this machine.
+Consumer candidate D2 26.148.31.99:8000/health -> timed out after 3 seconds from this machine.
+These observations are not a consumer-originated request to the provider. The consumer machine must call the provider URL and send its X-Request-Id for the cross-machine evidence requirement.

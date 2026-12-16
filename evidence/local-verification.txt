@@ -1,0 +1,22 @@
+# FIT4110 Buoi 3 - D4 local provider verification
+# Test date: 2026-12-15 (local host); fake lab keys only.
+health GET /health -> 200; requestId=buoi3-D4-local-health-01
+GET /v1/device-handovers/HD001 without X-API-Key -> 401; requestId=buoi3-D4-local-401-01
+GET /v1/device-handovers/HD001 with demo admin key -> 200; requestId=buoi3-D4-local-get-01
+POST with demo viewer key -> 403; requestId=buoi3-D4-local-403-01
+POST invalid/missing required fields -> 400; requestId=buoi3-D4-local-400-01
+POST valid fake payload -> 201 (generated HD002); requestId=buoi3-D4-local-201-01
+POST same device a second time -> 409; requestId=buoi3-D4-local-409-01
+GET unknown HD999 -> 404; requestId=buoi3-D4-local-404-01
+
+Provider log lines from the same successful foreground run:
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-health-01","client":"127.0.0.1","method":"GET","path":"/health","message":"GET /health HTTP/1.1 200"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-401-01","client":"127.0.0.1","method":"GET","path":"/v1/device-handovers/HD001","message":"GET /v1/device-handovers/HD001 HTTP/1.1 401"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-get-01","client":"127.0.0.1","method":"GET","path":"/v1/device-handovers/HD001","message":"GET /v1/device-handovers/HD001 HTTP/1.1 200"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-403-01","client":"127.0.0.1","method":"POST","path":"/v1/device-handovers","message":"POST /v1/device-handovers HTTP/1.1 403"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-400-01","client":"127.0.0.1","method":"POST","path":"/v1/device-handovers","message":"POST /v1/device-handovers HTTP/1.1 400"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-201-01","client":"127.0.0.1","method":"POST","path":"/v1/device-handovers","message":"POST /v1/device-handovers HTTP/1.1 201"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-409-01","client":"127.0.0.1","method":"POST","path":"/v1/device-handovers","message":"POST /v1/device-handovers HTTP/1.1 409"}
+{"time":"2026-12-15T09:24:40Z","requestId":"buoi3-D4-local-404-01","client":"127.0.0.1","method":"GET","path":"/v1/device-handovers/HD999","message":"GET /v1/device-handovers/HD999 HTTP/1.1 404"}
+
+This is localhost evidence only. It does not satisfy the cross-Radmin evidence requirement.

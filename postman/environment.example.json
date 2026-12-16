@@ -1,0 +1,9 @@
+{
+  "name": "FIT4110 D4 Buoi 3 - local example",
+  "values": [
+    {"key": "baseUrl", "value": "http://<PROVIDER_RADMIN_IP>:8000", "enabled": true},
+    {"key": "apiKey", "value": "", "enabled": true}
+  ],
+  "_postman_variable_scope": "environment",
+  "_postman_exported_using": "Postman/Collection v2.1"
+}

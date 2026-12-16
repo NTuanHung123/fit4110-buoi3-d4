@@ -1,0 +1,542 @@
+openapi: 3.0.3
+
+info:
+  title: FIT4110 D4 Device Handover API
+  version: 1.0.0
+  description: |
+    API quan ly va tra cuu phieu ban giao thiet bi cua nhom D4 (mon hoc FIT4110).
+
+    ## Quy uoc chung
+    - **Xac thuc**: Tat ca endpoint nghiep vu (`/v1/device-handovers/**`) yeu cau API key trong header `X-API-Key`. Moi nhom goi API duoc cap mot key rieng. Endpoint `/health` cong khai de phuc vu kiem tra he thong.
+    - **Dinh dang ngay**: Su dung chuan ISO 8601 (`YYYY-MM-DD`), vi du `2026-12-08`.
+    - **Truy vet yeu cau**: Client co the gui kem header `X-Request-Id` tuy chon; server se tra lai `X-Request-Id` trong response header va trong payload loi `ApiError` de ho tro debug.
+    - **Dinh dang loi**: Moi loi 4xx/5xx deu tra ve cau truc thong nhat `ApiError` gom `code`, `message`, `requestId`, va co the kem `timestamp`, `details`.
+  contact:
+    name: Nhom D4 - FIT4110
+    email: d4-device-handover@example.com
+
+servers:
+  - url: http://26.129.221.86:8000
+    description: Server D4 qua Radmin VPN (cac nhom khac goi vao day)
+  - url: http://localhost:8000
+    description: Local development server
+
+security:
+  - apiKeyAuth: []
+
+tags:
+  - name: Health
+    description: Kiem tra trang thai hoat dong va do san sang cua dich vu
+  - name: Device Handovers
+    description: Cac thao tac tao moi va tra cuu phieu ban giao thiet bi
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Kiem tra trang thai dich vu
+      description: |
+        Endpoint cong khai dung de kiem tra dich vu D4 Device Handover API co dang hoat dong binh thuong hay khong (health check / readiness probe).
+        Khong yeu cau API key.
+      operationId: checkHealth
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Dich vu dang hoat dong binh thuong
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: UP
+                service: D4 Device Handover API
+                version: 1.0.0
+                timestamp: '2026-12-08T08:30:00Z'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+  /v1/device-handovers:
+    post:
+      tags:
+        - Device Handovers
+      summary: Tao phieu ban giao thiet bi moi
+      description: |
+        Tao mot phieu ban giao thiet bi moi va sinh ma phieu `handoverId` tu dong (dang `HDxxx`).
+
+        ### Quy tac nghiep vu & kiem tra du lieu
+        - Cac truong bat buoc: `deviceId`, `sender`, `receiver`, `handoverDate`, `condition`.
+        - `sender` va `receiver` phai la chuoi hop le va khong duoc de trong.
+        - `condition` chi chap nhan gia tri `GOOD` hoac `DAMAGED`.
+        - Thiet bi (`deviceId`) khong duoc phep dang nam trong mot quy trinh ban giao chua hoan tat (neu vi pham tra ve `409 Conflict`).
+      operationId: createDeviceHandover
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        description: Thong tin chi tiet phieu ban giao thiet bi can tao
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverInput'
+            examples:
+              laptopGood:
+                summary: Ban giao laptop tinh trang tot
+                value:
+                  deviceId: DV001
+                  sender: Nguyen Van A
+                  receiver: Nguyen Van B
+                  handoverDate: '2026-12-08'
+                  condition: GOOD
+                  note: Ban giao laptop kem sac va tui dung
+              monitorDamaged:
+                summary: Ban giao man hinh bi hu hong
+                value:
+                  deviceId: DV015
+                  sender: Tran Thi C
+                  receiver: Le Van D
+                  handoverDate: '2026-12-09'
+                  condition: DAMAGED
+                  note: Man hinh bi soc doc goc phai, can bao hanh
+              minimalWithoutNote:
+                summary: Ban giao khong co ghi chu
+                value:
+                  deviceId: DV003
+                  sender: Nguyen Van A
+                  receiver: Pham Van E
+                  handoverDate: '2026-12-10'
+                  condition: GOOD
+      responses:
+        '201':
+          description: Tao phieu ban giao thanh cong
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+              examples:
+                createdGood:
+                  summary: Phieu ban giao duoc tao thanh cong
+                  value:
+                    handoverId: HD002
+                    deviceId: DV001
+                    sender: Nguyen Van A
+                    receiver: Nguyen Van B
+                    handoverDate: '2026-12-08'
+                    condition: GOOD
+                    note: Ban giao laptop kem sac va tui dung
+        '400':
+          description: Du lieu ban giao khong hop le hoac thieu truong bat buoc
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                missingFields:
+                  summary: Thieu truong bat buoc
+                  value:
+                    code: INVALID_HANDOVER_DATA
+                    message: Device ID va Receiver khong duoc de trong
+                    requestId: req-400-01
+                    timestamp: '2026-12-08T09:00:00Z'
+                    details:
+                      - field: deviceId
+                        issue: Truong nay la bat buoc va khong duoc de trong
+                      - field: receiver
+                        issue: Truong nay la bat buoc va khong duoc de trong
+                invalidCondition:
+                  summary: Gia tri condition khong nam trong enum
+                  value:
+                    code: INVALID_HANDOVER_DATA
+                    message: Gia tri condition khong hop le, chi chap nhan GOOD hoac DAMAGED
+                    requestId: req-400-02
+                    timestamp: '2026-12-08T09:05:00Z'
+                    details:
+                      - field: condition
+                        issue: Gia tri phai la GOOD hoac DAMAGED
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Khong co quyen tao phieu ban giao
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: Ban khong co quyen tao phieu ban giao
+                requestId: req-403
+                timestamp: '2026-12-08T09:10:00Z'
+        '409':
+          description: Xung dot trang thai thiet bi (thiet bi dang trong qua trinh ban giao khac)
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: HANDOVER_CONFLICT
+                message: Thiet bi dang trong mot qua trinh ban giao khac
+                requestId: req-409
+                timestamp: '2026-12-08T09:15:00Z'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+  /v1/device-handovers/{handoverId}:
+    get:
+      tags:
+        - Device Handovers
+      summary: Tra cuu phieu ban giao theo ma phieu
+      description: |
+        Lay thong tin chi tiet cua mot phieu ban giao thiet bi dua tren `handoverId`.
+        Nguoi goi can gui API key hop le (header `X-API-Key`) va co quyen doc phieu ban giao tuong ung.
+      operationId: getDeviceHandover
+      parameters:
+        - $ref: '#/components/parameters/HandoverIdPath'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Tim thay phieu ban giao
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+              examples:
+                goodHandover:
+                  summary: Phieu ban giao thiet bi tot
+                  value:
+                    handoverId: HD001
+                    deviceId: DV001
+                    sender: Nguyen Van A
+                    receiver: Nguyen Van B
+                    handoverDate: '2026-12-08'
+                    condition: GOOD
+                    note: Ban giao laptop
+                damagedHandover:
+                  summary: Phieu ban giao thiet bi hu hong
+                  value:
+                    handoverId: HD005
+                    deviceId: DV015
+                    sender: Tran Thi C
+                    receiver: Le Van D
+                    handoverDate: '2026-12-09'
+                    condition: DAMAGED
+                    note: Man hinh bi soc doc
+        '400':
+          description: Ma phieu ban giao khong dung dinh dang
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: INVALID_HANDOVER_ID
+                message: Ma phieu ban giao khong hop le (yeu cau dinh dang HDxxx)
+                requestId: req-400
+                timestamp: '2026-12-08T09:20:00Z'
+                details:
+                  - field: handoverId
+                    issue: Phai khop dinh dang ^HD[0-9]{3,}$
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Khong co quyen xem phieu ban giao
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: Ban khong co quyen xem phieu ban giao nay
+                requestId: req-403
+                timestamp: '2026-12-08T09:25:00Z'
+        '404':
+          description: Khong tim thay phieu ban giao
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: HANDOVER_NOT_FOUND
+                message: Khong tim thay phieu ban giao
+                requestId: req-404
+                timestamp: '2026-12-08T09:30:00Z'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+components:
+  securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        Xac thuc bang API key do nhom D4 cap cho tung nhom goi API.
+        Truyen key trong header: `X-API-Key: <api_key>`.
+        Thieu key hoac key sai se nhan `401 UNAUTHORIZED`; key hop le nhung khong du quyen se nhan `403 FORBIDDEN`.
+
+  parameters:
+    HandoverIdPath:
+      name: handoverId
+      in: path
+      required: true
+      description: Ma dinh danh duy nhat cua phieu ban giao can tra cuu (vi du HD001)
+      schema:
+        type: string
+        minLength: 3
+        maxLength: 32
+        pattern: '^HD[0-9]{3,}$'
+      example: HD001
+
+    RequestIdHeader:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Ma truy vet yeu cau do client gui len (neu bo trong, server se tu dong sinh)
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: req-001
+
+  headers:
+    X-Request-Id:
+      description: Ma truy vet duy nhat cua yeu cau, dung de doi chieu log tren server
+      schema:
+        type: string
+        example: req-001
+
+    Location:
+      description: Duong dan URI toi tai nguyen phieu ban giao vua duoc tao
+      schema:
+        type: string
+        format: uri-reference
+        example: /v1/device-handovers/HD002
+
+  responses:
+    UnauthorizedError:
+      description: Thieu API key hoac API key khong hop le
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: UNAUTHORIZED
+            message: Thieu hoac sai API key, vui long gui header X-API-Key hop le
+            requestId: req-401
+            timestamp: '2026-12-08T09:00:00Z'
+
+    InternalServerError:
+      description: Loi he thong noi bo khong mong muon
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: INTERNAL_SERVER_ERROR
+            message: Da xay ra loi he thong, vui long lien he quan tri vien
+            requestId: req-500
+            timestamp: '2026-12-08T09:00:00Z'
+
+    ServiceUnavailableError:
+      description: Dich vu tam thoi khong kha dung hoac dang bao tri
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            code: SERVICE_UNAVAILABLE
+            message: Dich vu tam thoi khong kha dung, vui long thu lai
+            requestId: req-503
+            timestamp: '2026-12-08T09:00:00Z'
+
+  schemas:
+    DeviceCondition:
+      type: string
+      description: |
+        Tinh trang vat ly cua thiet bi tai thoi diem ban giao:
+        - `GOOD`: Thiet bi hoat dong binh thuong, day du phu kien, khong hu hong.
+        - `DAMAGED`: Thiet bi co dau hieu hu hong, loi phan cung hoac thieu phu kien.
+      enum:
+        - GOOD
+        - DAMAGED
+      example: GOOD
+
+    HandoverInput:
+      type: object
+      description: Du lieu dau vao de tao moi mot phieu ban giao thiet bi
+      required:
+        - deviceId
+        - sender
+        - receiver
+        - handoverDate
+        - condition
+      properties:
+        deviceId:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: Ma dinh danh duy nhat cua thiet bi duoc ban giao
+          example: DV001
+        sender:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Ho ten hoac ma nguoi thuc hien ban giao thiet bi
+          example: Nguyen Van A
+        receiver:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: Ho ten hoac ma nguoi tiep nhan thiet bi
+          example: Nguyen Van B
+        handoverDate:
+          type: string
+          format: date
+          description: Ngay thuc hien ban giao thiet bi theo dinh dang ISO 8601 (YYYY-MM-DD)
+          example: '2026-12-08'
+        condition:
+          $ref: '#/components/schemas/DeviceCondition'
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: Ghi chu bo sung ve tinh trang thiet bi hoac phu kien di kem (khong bat buoc)
+          example: Ban giao laptop
+
+    Handover:
+      description: Thong tin day du cua mot phieu ban giao thiet bi da duoc luu trong he thong
+      allOf:
+        - $ref: '#/components/schemas/HandoverInput'
+        - type: object
+          required:
+            - handoverId
+          properties:
+            handoverId:
+              type: string
+              readOnly: true
+              minLength: 3
+              maxLength: 32
+              pattern: '^HD[0-9]{3,}$'
+              description: Ma phieu ban giao duy nhat do he thong tu dong sinh
+              example: HD002
+
+    ErrorDetail:
+      type: object
+      description: Chi tiet loi validate cho tung truong du lieu cu the
+      required:
+        - field
+        - issue
+      properties:
+        field:
+          type: string
+          description: Ten truong du lieu bi loi
+          example: deviceId
+        issue:
+          type: string
+          description: Mo ta nguyen nhan loi cua truong tuong ung
+          example: Khong duoc de trong
+
+    ApiError:
+      type: object
+      description: Cau truc phan hoi loi chuan cua API
+      required:
+        - code
+        - message
+        - requestId
+      properties:
+        code:
+          type: string
+          description: |
+            Ma loi nghiep vu hoac he thong (vi du: `INVALID_HANDOVER_DATA`, `INVALID_HANDOVER_ID`,
+            `UNAUTHORIZED`, `FORBIDDEN`, `HANDOVER_NOT_FOUND`, `HANDOVER_CONFLICT`,
+            `INTERNAL_SERVER_ERROR`, `SERVICE_UNAVAILABLE`)
+          example: HANDOVER_NOT_FOUND
+        message:
+          type: string
+          description: Thong bao mo ta loi ro rang danh cho nguoi dung hoac lap trinh vien
+          example: Khong tim thay phieu ban giao
+        requestId:
+          type: string
+          description: Ma truy vet yeu cau tuong ung voi loi phat sinh
+          example: req-001
+        timestamp:
+          type: string
+          format: date-time
+          description: Thoi diem phat sinh loi theo chuan ISO 8601 UTC
+          example: '2026-12-08T09:00:00Z'
+        details:
+          type: array
+          description: Danh sach chi tiet loi cho tung truong du lieu (thuong xuat hien o loi 400)
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+
+    Health:
+      type: object
+      description: Thong tin trang thai hoat dong cua dich vu
+      required:
+        - status
+        - service
+      properties:
+        status:
+          type: string
+          enum:
+            - UP
+            - DOWN
+          description: Trang thai hien tai cua dich vu (`UP` neu san sang, `DOWN` neu gap su co)
+          example: UP
+        service:
+          type: string
+          description: Ten dich vu dang chay
+          example: D4 Device Handover API
+        version:
+          type: string
+          description: Phien ban hien tai cua dich vu
+          example: 1.0.0
+        timestamp:
+          type: string
+          format: date-time
+          description: Thoi diem kiem tra trang thai theo chuan ISO 8601 UTC
+          example: '2026-12-08T08:30:00Z'
